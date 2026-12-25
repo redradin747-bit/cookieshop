@@ -24,14 +24,14 @@ window.PAGE = {
   // شکلاتی تیره:     colors: { background: '#2B2A28', main: '#F2A43A', secondary: '#C9A36B' },
   // صورتی:           colors: { background: '#F6C9D2', main: '#5A1F2E', secondary: '#8A4A5A' },
   // سبز:             colors: { background: '#1F3B2D', main: '#F3EBD3', secondary: '#B8C7A5' },
-  tagline: 'کوکی و کیک تازه، هر روز پخت خودمون',
+  tagline: 'با عشق پخته شده ، با لبخند میل کنید',
   footer: 'مشهد',
   links: [
     { label: 'صفحه‌ی اینستاگرام', note: '@cookie_shop_nazli', url: 'https://instagram.com/cookie_shop_nazli', icon: 'instagram', style: 'solid' },
     { label: 'ارتباط با ما', note: 'پیام در دایرکت اینستاگرام', url: 'https://ig.me/m/cookie_shop_nazli', icon: 'message', style: 'outline' },
 
-    { label: 'تماس تلفنی', note: '09306029718', url: 'tel:+989306029718', icon: 'phone', style: 'outline' },
-    { label: 'مسیریابی تا مغازه', note: 'مشهد، باز کردن در نشان', url: 'https://nshn.ir/30Sb1BcI5JjJ93', icon: 'map', style: 'outline' },
+    { label: 'تماس تلفنی', note: '', url: 'tel:+989306029718', icon: 'phone', style: 'outline' },
+    { label: 'مسیریابی تا مغازه', note: ' باز کردن در نشان', url: 'https://nshn.ir/30Sb1BcI5JjJ93', icon: 'map', style: 'outline' },
 
     // ---- نمونه‌های آماده: علامت // را بردارید و مقدار را عوض کنید ----
     // { label: 'محصولات و منو', note: 'قیمت‌ها و طعم‌ها', url: 'https://example.com', icon: 'link', style: 'outline' },
