@@ -32,7 +32,7 @@ window.PAGE = {
     telegram: 'Cookieshope',
     minOrder: 0,
     freeShippingFrom: 2000000,
-    note: 'ارسال فقط داخل مشهد. هزینه‌ی پیک با مشتری است و برای سفارش از ۲ میلیون تومان به بالا رایگان می‌شود. پرداخت کارت به کارت.',
+    note: 'ارسال فقط داخل مشهد.برای سفارش از ۲ میلیون تومان به بالا رایگان می‌شود. پرداخت بصورت کارت به کارت.',
     products: [
       { id: 'donut', name: 'دونات شکلاتی', weight: '۱۰۰ گرم', price: 120000, img: 'p-donut.jpg' },
       { id: 'tiramisu', name: 'تیرامیسو', weight: '۱۰۰ گرم', price: 150000, img: 'p-tiramisu.jpg' },
@@ -47,7 +47,7 @@ window.PAGE = {
     { label: 'صفحه‌ی اینستاگرام', note: '@cookie_shop_nazli', url: 'https://instagram.com/cookie_shop_nazli', icon: 'instagram', style: 'outline' },
     { label: 'ارتباط با ما', note: 'پیام در دایرکت اینستاگرام', url: 'https://ig.me/m/cookie_shop_nazli', icon: 'message', style: 'outline' },
 
-    { label: 'تماس تلفنی', note: '09306029718', url: 'tel:+989306029718', icon: 'phone', style: 'outline' },
+    { label: 'تماس تلفنی', note: '', url: 'tel:+989306029718', icon: 'phone', style: 'outline' },
     { label: 'مسیریابی تا مغازه', note: 'مشهد، باز کردن در نشان', url: 'https://nshn.ir/30Sb1BcI5JjJ93', icon: 'map', style: 'outline' },
 
     // ---- نمونه‌های آماده: علامت // را بردارید و مقدار را عوض کنید ----
