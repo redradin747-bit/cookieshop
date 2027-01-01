@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>مدیریت کوکی شاپ</title>
+<style>
+@font-face{font-family:V;src:url('Vazirmatn-RD-Regular.woff2')}
+body{margin:0;background:#FDF5E1;color:#401B09;font:400 15px/1.8 V,Tahoma,sans-serif}
+main{max-width:480px;margin:0 auto;padding:16px 16px 100px}
+label{display:block;font-weight:700;margin-top:8px}
+input,textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:9px 11px;border:1px solid #C9A36B;border-radius:12px;background:#fff}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:9px 14px;background:#58270F;color:#FDF5E1}
+button.light{background:#eadfc4;color:#401B09}
+details{background:#fff8e8;border:1px solid #C9A36B;border-radius:16px;padding:10px 14px;margin:10px 0}
+summary{font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap}.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:10px}
+#bar{position:fixed;bottom:0;right:0;left:0;background:#58270F;color:#FDF5E1;padding:10px 16px;text-align:center}
+#bar button{background:#F2A43A;color:#401B09;width:100%;max-width:448px}
+.st{display:flex;align-items:center;gap:8px;font-size:13px}.st i{height:10px;background:#F2A43A;border-radius:5px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h2>مدیریت کوکی شاپ</h2>
+<section id="login">
+<label>رمز من<input id="pass" type="password" autocomplete="current-password"></label>
+<div class="row"><button id="enter">ورود</button><button class="light" id="reset">فراموشی رمز / راه‌اندازی دوباره</button></div>
+</section>
+<section id="setup" hidden>
+<p>راه‌اندازی اول (فقط یک بار روی هر دستگاه)</p>
+<label>کلید دسترسی GitHub<input id="token" type="password" dir="ltr" autocomplete="off"></label>
+<label>کلید آمار GoatCounter (اختیاری)<input id="gcKey" type="password" dir="ltr" autocomplete="off"></label>
+<label>لینک Google Sheet نظرات (اختیاری)<input id="sheetUrl" dir="ltr"></label>
+<label>رمز دلخواه من (حداقل ۸ نویسه)<input id="np" type="password" autocomplete="new-password"></label>
+<label>تکرار رمز<input id="np2" type="password" autocomplete="new-password"></label>
+<div class="row"><button id="make">ساخت رمز و ورود</button></div>
+</section>
+<section id="panel" hidden>
+<button class="light" id="out">خروج</button>
+<div class="row"><a id="sheetLink" target="_blank" rel="noopener" hidden>📋 نظرات و پیشنهادها</a><a href="./" target="_blank">👀 دیدن سایت</a><button class="light" id="backup">⬇️ پشتیبان</button></div>
+<h3>آمار بازدید</h3><button class="light" id="loadStats">نمایش آمار</button><div id="stats"></div>
+<h3>محصولات</h3><div id="products"></div><button id="addP">+ محصول جدید</button>
+<h3>دکمه‌ها</h3><div id="links"></div><button id="addL">+ دکمهٔ جدید</button>
+<h3>متن‌ها</h3><div id="texts"></div>
+</section>
+<p id="msg" role="status"></p>
+</main>
+<div id="bar" hidden><button id="save">ذخیره و انتشار</button></div>
+<script>
+const API='https://api.github.com/repos/redradin747-bit/cookieshop/contents/';
+const $=i=>document.getElementById(i);
+let token='',vault={},page,sha,busy=0,dirty=false;
+const say=t=>{$('msg').textContent=t;if(!$('bar').hidden)$('save').textContent=busy?'کمی صبر کنید…':'ذخیره و انتشار';if(t)$('msg').scrollIntoView({block:'nearest'})};
+const VK='cs_vault';
+const read=()=>{try{return JSON.parse(localStorage.getItem(VK))}catch(e){return null}};
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function keyOf(pass,salt){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function gh(path,body){
+  const r=await fetch(API+path,{method:body?'PUT':'GET',cache:'no-store',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status===401?'کلید نادرست یا منقضی است':r.status===403||r.status===404?'کلید به این مخزن دسترسی ندارد':r.status===409?'فایل جای دیگری تغییر کرده؛ صفحه را دوباره باز کنید':'خطای '+r.status);
+  return r.json();
+}
+const b64=bytes=>{let s='';bytes.forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+const el=(t,x,c)=>{const e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;return e};
+function field(box,obj,key,label,ltr){
+  const l=el('label',label),i=el(key==='desc'?'textarea':'input');i.value=obj[key]||'';if(ltr)i.dir='ltr';
+  i.oninput=()=>{obj[key]=i.value.trim();dirty=true};l.appendChild(i);box.appendChild(l);
+}
+function tools(box,arr,i){
+  const row=el('div','','row');
+  const add=(t,f)=>{const b=el('button',t,'light');b.onclick=()=>{f();dirty=true;draw(arr[i])};row.appendChild(b)};
+  if(i)add('▲ بالاتر',()=>arr.splice(i-1,0,arr.splice(i,1)[0]));
+  add('🗑 حذف',()=>{if(confirm('حذف شود؟'))arr.splice(i,1)});
+  box.appendChild(row);
+}
+async function upload(file){
+  const img=await createImageBitmap(file),k=Math.min(1,900/Math.max(img.width,img.height)),c=el('canvas');
+  c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+  const name='p-'+Date.now()+'-'+Math.floor(Math.random()*1000)+'.jpg';
+  await gh(name,{message:'add photo',content:b64(new Uint8Array(await blob.arrayBuffer()))});
+  return {name,url:URL.createObjectURL(blob)};
+}
+const local={};
+function draw(openItem){
+  const P=page.catalog.products;$('products').textContent='';$('links').textContent='';$('texts').textContent='';
+  P.forEach((p,i)=>{
+    const d=el('details');d.open=p===openItem;d.appendChild(el('summary',p.name||'محصول جدید'));
+    const th=el('div','','thumbs');(p.frames||(p.img?[p.img]:[])).forEach(f=>{const m=el('img');m.src=local[f]||f;th.appendChild(m)});d.appendChild(th);
+    const pick=(label,many)=>{
+      const l=el('label',label),f=el('input');f.type='file';f.accept='image/*';f.multiple=many;l.appendChild(f);d.appendChild(l);
+      f.onchange=async()=>{
+        if(!f.files.length)return;busy++;$('save').disabled=true;say('در حال آپلود عکس…');
+        try{const names=[];for(const file of f.files){const u=await upload(file);local[u.name]=u.url;names.push(u.name)}
+          if(many){p.frames=names;p.img=names[0]}else{p.img=names[0];delete p.frames}
+          dirty=true;busy--;draw(p);say('عکس آپلود شد؛ «ذخیره و انتشار» را بزنید.')}
+        catch(e){busy--;say('آپلود نشد: '+e.message)}
+        $('save').disabled=!!busy;
+      };
+    };
+    pick('عکس اصلی',false);pick('عکس‌های دور محصول (برای چرخش، همه را به ترتیب انتخاب کنید)',true);
+    field(d,p,'name','نام');field(d,p,'weight','وزن');field(d,p,'category','دسته');field(d,p,'badge','برچسب (مثلاً جدید)');field(d,p,'desc','مشخصات');
+    const hl=el('label'),hc=el('input');hc.type='checkbox';hc.style.width='auto';hc.checked=!!p.hidden;hc.onchange=()=>{p.hidden=hc.checked;dirty=true};hl.append(hc,' موقتاً در سایت نشان داده نشود');d.appendChild(hl);
+    tools(d,P,i);$('products').appendChild(d);
+  });
+  page.links.forEach((l,i)=>{
+    const d=el('details');d.open=l===openItem;d.appendChild(el('summary',l.label||'دکمهٔ جدید'));
+    field(d,l,'label','عنوان');field(d,l,'note','توضیح کوتاه');field(d,l,'url','لینک',true);tools(d,page.links,i);$('links').appendChild(d);
+  });
+  field($('texts'),page,'goatcounter','کد سایت در GoatCounter',true);field($('texts'),page,'tagline','شعار زیر لوگو');field($('texts'),page,'footer','متن پایین صفحه');
+  field($('texts'),page,'crmUrl','آدرس سیستم نظرات (/exec)',true);
+}
+async function load(){
+  say('در حال ورود…');
+  const f=await gh('config.js');sha=f.sha;
+  const code=new TextDecoder().decode(bytes(f.content.replace(/\n/g,'')));
+  const w={};new Function('window',code)(w);page=w.PAGE;
+  if(!page||!page.catalog)throw new Error('اول فایل‌های جدید سایت را در GitHub آپلود کنید');
+  for(const id of ['token','gcKey','np','np2','pass'])$(id).value='';
+  $('login').hidden=$('setup').hidden=true;$('panel').hidden=$('bar').hidden=false;
+  if(/^https:\/\/docs\.google\.com\//.test(vault.sheet||'')){$('sheetLink').href=vault.sheet;$('sheetLink').hidden=false}
+  draw();say('');
+}
+const show=setup=>{$('setup').hidden=!setup;$('login').hidden=setup};
+show(!read());
+$('reset').onclick=()=>show(true);
+$('make').onclick=async()=>{
+  const p=$('np').value;vault={gh:$('token').value.trim(),gc:$('gcKey').value.trim(),sheet:$('sheetUrl').value.trim()};
+  if(!vault.gh)return say('کلید GitHub را وارد کنید.');
+  if(p.length<8)return say('رمز باید حداقل ۸ نویسه باشد.');
+  if(p!==$('np2').value)return say('دو رمز یکی نیستند.');
+  try{
+    token=vault.gh;await load();
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const data=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyOf(p,salt),new TextEncoder().encode(JSON.stringify(vault))));
+    localStorage.setItem(VK,JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(data)}));
+  }catch(e){say(e.message)}
+};
+$('enter').onclick=async()=>{
+  const v=read();if(!v)return show(true);
+  try{
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(v.iv)},await keyOf($('pass').value,bytes(v.salt)),bytes(v.data));
+    vault=JSON.parse(new TextDecoder().decode(plain));
+  }catch(e){return say('رمز اشتباه است.')}
+  try{token=vault.gh;await load()}catch(e){say(e.message)}
+};
+$('pass').onkeydown=e=>{if(e.key==='Enter')$('enter').click()};
+$('out').onclick=()=>location.reload();
+$('backup').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob(['window.PAGE = '+JSON.stringify(page,null,2)+';\n']));a.download='config-backup.js';a.click()};
+const fa=n=>Number(n).toLocaleString('fa-IR');
+function chart(title,rows){
+  const box=$('stats'),max=Math.max(1,...rows.map(r=>r[1]));box.appendChild(el('h4',title));
+  if(!rows.length)box.appendChild(el('p','هنوز داده‌ای نیست.'));
+  rows.forEach(([k,n])=>{const d=el('div','','st'),bar=el('i');d.appendChild(el('span',k+': '+fa(n)));bar.style.width=(n/max*45)+'%';d.appendChild(bar);box.appendChild(d)});
+}
+$('loadStats').onclick=async()=>{
+  const box=$('stats');box.textContent='';
+  if(!vault.gc)return box.appendChild(el('p','کلید آمار وارد نشده. «خروج» و سپس «راه‌اندازی دوباره» را بزنید.'));
+  box.appendChild(el('p','در حال دریافت…'));
+  const get=async(path,days)=>{
+    const end=new Date();end.setUTCMinutes(0,0,0);end.setUTCHours(end.getUTCHours()+1);
+    const start=new Date(end-days*864e5);
+    const r=await fetch('https://'+page.goatcounter+'.goatcounter.com/api/v0/stats/'+path+(path.includes('?')?'&':'?')+'start='+start.toISOString()+'&end='+end.toISOString(),{headers:{Authorization:'Bearer '+vault.gc,'Content-Type':'application/json'}});
+    if(!r.ok)throw new Error(r.status);return r.json();
+  };
+  try{
+    const total=await get('total',365);
+    let hits=[],more=true,ids=[];
+    for(let n=0;more&&n<5;n++){const h=await get('hits?limit=100'+ids.map(i=>'&exclude_paths='+i).join(''),30);hits=hits.concat(h.hits||[]);ids=hits.map(x=>x.path_id);more=h.more}
+    box.textContent='';
+    // total شامل رویدادها (کلیک‌ها) هم هست، پس بازدید صفحه از مسیرهای غیر رویداد حساب می‌شود
+    const pages=hits.filter(h=>!h.event).map(h=>h.path_id);
+    const views=pages.length?await get('total?'+pages.map(i=>'include_paths='+i).join('&'),365):{stats:[]};
+    const days=(views.stats||[]).map(s=>[s.day,s.daily||0]),months={};
+    days.forEach(([d,n])=>{const m=new Date(d).toLocaleDateString('fa-IR',{year:'numeric',month:'long'});months[m]=(months[m]||0)+n});
+    chart('بازدید روزانه (۱۴ روز اخیر)',days.slice(-14).reverse().map(([d,n])=>[new Date(d).toLocaleDateString('fa-IR',{month:'short',day:'numeric'}),n]));
+    chart('بازدید ماهانه',Object.entries(months).filter(x=>x[1]).reverse());
+    const names={};page.catalog.products.forEach(p=>names['product/'+p.id]=p.name);
+    chart('محصولات پربازدید (۳۰ روز)',hits.filter(h=>h.path.startsWith('product/')).sort((a,b)=>b.count-a.count).slice(0,10).map(h=>[names[h.path]||h.title,h.count]));
+  }catch(e){box.textContent='';box.appendChild(el('p','آمار دریافت نشد ('+e.message+'). کلید و کد GoatCounter را بررسی کنید.'))}
+};
+$('addP').onclick=()=>{const p={id:'p'+Date.now(),name:'',img:''};page.catalog.products.push(p);dirty=true;draw(p)};
+$('addL').onclick=()=>{const l={label:'',url:'https://',icon:'link',style:'outline'};page.links.push(l);dirty=true;draw(l)};
+$('save').onclick=async()=>{
+  if(page.catalog.products.some(p=>!p.name||!p.img))return say('هر محصول باید نام و عکس داشته باشد.');
+  busy++;$('save').disabled=true;say('در حال ذخیره…');
+  try{
+    const text='// این فایل با صفحهٔ مدیریت ساخته می‌شود.\nwindow.PAGE = '+JSON.stringify(page,null,2)+';\n';
+    const r=await gh('config.js',{message:'update from admin',content:b64(new TextEncoder().encode(text)),sha});
+    sha=r.content.sha;dirty=false;busy--;say('ذخیره شد. تا چند دقیقهٔ دیگر روی سایت دیده می‌شود.');
+  }catch(e){busy--;say('ذخیره نشد: '+e.message)}
+  $('save').disabled=!!busy;
+};
+window.onbeforeunload=()=>dirty?true:undefined;
+</script>
+</body>
+</html>
